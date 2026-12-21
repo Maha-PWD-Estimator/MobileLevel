@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Mobile Level</title>
+<meta name="claude:search" content="Mobile Level is a levelling tool for site engineers. It uses the phone camera on a tripod with a tilt indicator, calibration wizard, level book (HI and Rise and Fall), L-section graph and Excel or CSV export. Similar to a digital level or dumpy level book calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1a1d21;--mut:#667;--bd:#d9dde3;--ac:#1d6fd8;--ok:#1a9a4a;--bad:#d63b3b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1b2026;--tx:#e8ebef;--mut:#9aa3ad;--bd:#2d343c;--ac:#5aa2ff;--ok:#3ccf75;--bad:#ff6b6b}}
+:root[data-theme="dark"]{--bg:#111418;--card:#1b2026;--tx:#e8ebef;--mut:#9aa3ad;--bd:#2d343c;--ac:#5aa2ff;--ok:#3ccf75;--bad:#ff6b6b}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:10px 12px;font-weight:700;font-size:17px}
+nav{display:flex;gap:4px;padding:0 8px 8px;overflow-x:auto;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+nav button{flex:1;min-width:84px;padding:9px 6px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;font-size:13px}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+main{padding:0 10px 30px;max-width:720px;margin:auto}
+section{display:none}section.on{display:block}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:10px}
+h3{margin:0 0 8px;font-size:15px}
+label{display:block;font-size:12px;color:var(--mut);margin:6px 0 2px}
+input,select{width:100%;padding:9px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);color:var(--tx);font-size:15px}
+.r{display:flex;gap:8px}.r>*{flex:1}
+button.p{padding:11px;border:0;border-radius:8px;background:var(--ac);color:#fff;font-size:15px;width:100%;margin-top:8px}
+button.p:disabled{opacity:.4}button.s{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.m{color:var(--mut);font-size:12px}.err{color:var(--bad)}.ok{color:var(--ok)}
+#vw{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
+#vid{width:100%;height:100%;object-fit:cover;transform-origin:center}
+#hl{position:absolute;left:0;right:0;top:50%;height:2px;background:#ff2d2d;box-shadow:0 0 3px #000}
+#vl{position:absolute;top:35%;bottom:35%;left:50%;width:1px;background:#ff2d2d88}
+#tilt{font-size:28px;font-weight:700;text-align:center;padding:6px;border-radius:8px;color:#fff;background:var(--bad)}
+#tilt.g{background:var(--ok)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+th,td{border:1px solid var(--bd);padding:5px 6px;text-align:right}th{background:var(--bg)}td:first-child,th:first-child{text-align:left}
+canvas{width:100%;height:240px;background:var(--card);border:1px solid var(--bd);border-radius:8px}
+@media print{nav,header,button{display:none}section{display:block!important}}
+</style></head><body>
+<header>Mobile Level <span class="m">camera levelling</span></header>
+<nav id="nav"><button data-t="cal" class="on">A Calibrate</button><button data-t="lev">B Level</button><button data-t="book">C Book</button><button data-t="ls">D L-Section</button><button data-t="exp">E Export</button></nav>
+<main>
+<section id="cal" class="on">
+<div class="c"><h3>1. Start sensors</h3>
+<button class="p" id="go">Start camera and tilt sensor</button><div class="m" id="st">Not started. Allow camera and motion access.</div>
+<div id="tilt0" style="margin-top:8px" class="m">Raw pitch: <b id="raw">--</b>&deg; Roll: <b id="roll">--</b>&deg;</div></div>
+<div class="c"><h3>2. Zero on a level surface</h3><div class="m">Phone upright in portrait on tripod, camera facing a known horizontal direction (or use the two-peg test below and keep zero as is). Press when camera axis is horizontal.</div>
+<button class="p s" id="zero">Set current pitch as zero</button><div class="m">Zero offset: <b id="zv">0</b>&deg; &nbsp; Collimation offset: <b id="cv">0</b>&deg;</div></div>
+<div class="c"><h3>3. Two-peg test</h3>
+<div class="m">Pegs A and B about 40-50 m apart. Step 1: instrument at mid-point, read both. Step 2: instrument 2-3 m beyond A on the same line, read both. Always level the bubble to green first.</div>
+<div class="r"><div><label>A reading (mid)</label><input id="a1" type="number" step="0.001"></div><div><label>B reading (mid)</label><input id="b1" type="number" step="0.001"></div></div>
+<div class="r"><div><label>A reading (near A)</label><input id="a2" type="number" step="0.001"></div><div><label>B reading (near A)</label><input id="b2" type="number" step="0.001"></div></div>
+<label>Distance A to B (m)</label><input id="dab" type="number" value="40">
+<button class="p" id="tp">Calculate and save collimation offset</button><div id="tpr" class="m"></div>
+<button class="p s" id="rst">Reset calibration</button></div>
+</section>
+
+<section id="lev">
+<div id="vw"><video id="vid" autoplay playsinline muted></video><div id="hl"></div><div id="vl"></div></div>
+<div class="c" style="margin-top:8px"><div id="tilt">-- &deg;</div><div class="m" style="text-align:center">Green when within &plusmn;0.05&deg;. Roll the phone sideways to 0&deg; as well.</div>
+<label>Zoom</label><input id="zoom" type="range" min="1" max="5" step="0.1" value="1"></div>
+<div class="c"><h3>Take reading</h3>
+<div class="r"><div><label>Type</label><select id="ty"><option>BS</option><option>IS</option><option>FS</option></select></div><div><label>Reading (m)</label><input id="rd" type="number" step="0.001" inputmode="decimal"></div></div>
+<div class="r"><div><label>Station</label><input id="sn"></div><div><label>Chainage (m)</label><input id="ch" type="number" inputmode="decimal"></div></div>
+<div class="r"><div><label>Distance to staff (m)</label><input id="ds" type="number" inputmode="decimal"></div><div><label>Remarks</label><input id="rm"></div></div>
+<div id="eq" class="m"></div>
+<button class="p" id="add" disabled>Add to level book</button><div id="am" class="m"></div></div>
+</section>
+
+<section id="book">
+<div class="c"><div class="r"><div><label>Starting BM RL (m)</label><input id="bm" type="number" step="0.001"></div><div><label>Closing BM RL (m, optional)</label><input id="cbm" type="number" step="0.001"></div></div>
+<label>Method</label><select id="me"><option value="hi">Height of Instrument (HI)</option><option value="rf">Rise and Fall</option></select></div>
+<div class="c tw" id="bt"></div><div class="c" id="chk"></div>
+<button class="p s" id="clr">Clear all rows</button>
+</section>
+
+<section id="ls">
+<div class="c"><div class="r"><div><label>Formation level at first chainage (m)</label><input id="f0" type="number" step="0.001"></div><div><label>Gradient (%, + up)</label><input id="gr" type="number" step="0.01" value="0"></div></div></div>
+<canvas id="cv2" width="700" height="320"></canvas>
+<div class="c tw" id="lt" style="margin-top:10px"></div>
+</section>
+
+<section id="exp">
+<div class="c"><h3>Export</h3><button class="p" id="xl">Download Excel (.xlsx)</button><button class="p s" id="cs">Download CSV</button><button class="p s" id="cp">Copy CSV to clipboard</button>
+<div class="m" id="em" style="margin-top:8px">For PDF use the artifact's Export &rarr; PDF. If a download is blocked, use Copy CSV and paste into Excel.</div></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s),f3=v=>isFinite(v)&&v!==''&&v!==null?(+v).toFixed(3):'';
+let S={bm:'',cbm:'',me:'hi',zero:0,coll:0,rows:[],f0:'',gr:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('mlv')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('mlv',JSON.stringify(S))}catch(e){}};
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button,section').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on');render()});
+let buf=[],rbuf=[],raw=null,roll=null,tilt=null;
+function upd(){if(raw===null)return;tilt=raw-S.zero+S.coll;$('#raw').textContent=raw.toFixed(2);$('#roll').textContent=roll.toFixed(2);
+$('#zv').textContent=S.zero.toFixed(2);$('#cv').textContent=S.coll.toFixed(3);
+const t=$('#tilt');t.textContent=(tilt>=0?'+':'')+tilt.toFixed(2)+'\u00B0';const ok=Math.abs(tilt)<=0.05&&Math.abs(roll)<=0.5;t.classList.toggle('g',ok);$('#add').disabled=!ok}
+$('#go').onclick=async()=>{let m=[];
+try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission();
+addEventListener('deviceorientation',e=>{if(e.beta==null)return;buf.push(e.beta);rbuf.push(e.gamma||0);if(buf.length>15){buf.shift();rbuf.shift()}
+raw=buf.reduce((a,b)=>a+b)/buf.length-90;roll=rbuf.reduce((a,b)=>a+b)/rbuf.length;upd()});m.push('tilt sensor on')}catch(e){m.push('tilt sensor failed')}
+try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920}},audio:false});$('#vid').srcObject=s;
+const tr=s.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};if(cp.zoom){$('#zoom').min=cp.zoom.min;$('#zoom').max=Math.min(cp.zoom.max,10);$('#zoom').oninput=e=>tr.applyConstraints({advanced:[{zoom:+e.target.value}]}).catch(()=>{})}
+else $('#zoom').oninput=e=>$('#vid').style.transform='scale('+e.target.value+')';m.push('camera on')}catch(e){m.push('camera blocked: open this page directly in Chrome and allow camera')}
+$('#st').textContent=m.join(', ')};
+$('#zero').onclick=()=>{if(raw===null)return;S.zero=raw+S.coll*0;S.zero=raw;save();upd()};
+$('#tp').onclick=()=>{const v=id=>parseFloat($(id).value),a1=v('#a1'),b1=v('#b1'),a2=v('#a2'),b2=v('#b2'),d=v('#dab');
+if([a1,b1,a2,b2,d].some(isNaN)||d<=0){$('#tpr').textContent='Fill all five values.';return}
+const err=(a1-b1)-(a2-b2),th=Math.atan(err/d)*180/Math.PI;S.coll=-th;save();upd();
+$('#tpr').innerHTML='True difference (A-B): '+f3(a1-b1)+' m. Error at B: '+f3(err*-1)+' m over '+d+' m. Camera axis off by '+th.toFixed(3)+'&deg;; offset saved.'+(Math.abs(err/d)<0.0003?' <span class="ok">Within 1 in 3000, good.</span>':'')};
+$('#rst').onclick=()=>{S.zero=0;S.coll=0;save();upd();$('#zv').textContent='0';$('#cv').textContent='0'};
+$('#add').onclick=()=>{const x=parseFloat($('#rd').value),ty=$('#ty').value;
+if(isNaN(x)||x<=0){$('#am').textContent='Enter a staff reading.';return}
+if(!S.rows.length&&ty!=='BS'){$('#am').textContent='First reading must be BS on the benchmark.';return}
+if(S.bm===''||isNaN(+S.bm)){$('#am').textContent='Enter starting BM RL in the Book tab first.';return}
+S.rows.push({ty,rd:x,sn:$('#sn').value,ch:$('#ch').value,ds:parseFloat($('#ds').value)||0,rm:$('#rm').value,tilt:tilt});save();
+$('#am').textContent=ty+' '+x.toFixed(3)+' added.';$('#rd').value='';$('#rm').value='';$('#ds').value='';eqchk()};
+function eqchk(){let bs=0,fs=0,i=S.rows.length-1;while(i>=0&&S.rows[i].ty!=='BS')i--;
+for(let j=i;j<S.rows.length;j++){if(S.rows[j].ty==='BS')bs+=S.rows[j].ds;if(S.rows[j].ty==='FS')fs+=S.rows[j].ds}
+$('#eq').innerHTML=bs&&fs&&Math.abs(bs-fs)>3?'<span class="err">BS and FS distances differ by '+Math.abs(bs-fs).toFixed(1)+' m. Keep them equal.</span>':'Keep BS and FS distances equal.'}
+function calc(){let hi=null,pr=null,pv=null;const o=[];
+S.rows.forEach(r=>{const c=Object.assign({},r);
+if(r.ty==='BS'){c.rl=pr===null?+S.bm:pr;hi=c.rl+r.rd;c.hi=hi;pv=r.rd}
+else{c.hi=hi;c.rl=hi-r.rd;if(pv!==null){const d=pv-r.rd;if(d>=0)c.rise=d;else c.fall=-d}pv=r.rd}
+pr=c.rl;o.push(c)});return o}
+function render(){$('#bm').value=S.bm;$('#cbm').value=S.cbm;$('#me').value=S.me;$('#f0').value=S.f0;$('#gr').value=S.gr;upd();eqchk();
+const rows=calc(),rf=S.me==='rf';
+let h='<table><tr><th>#</th><th>Stn</th><th>Ch</th><th>BS</th><th>IS</th><th>FS</th>'+(rf?'<th>Rise</th><th>Fall</th>':'<th>HI</th>')+'<th>RL</th><th>Dist</th><th>Remarks</th><th></th></tr>';
+rows.forEach((r,i)=>{h+='<tr><td>'+(i+1)+'</td><td>'+(r.sn||'')+'</td><td>'+(r.ch||'')+'</td><td>'+(r.ty==='BS'?f3(r.rd):'')+'</td><td>'+(r.ty==='IS'?f3(r.rd):'')+'</td><td>'+(r.ty==='FS'?f3(r.rd):'')+'</td>'+(rf?'<td>'+f3(r.rise??'')+'</td><td>'+f3(r.fall??'')+'</td>':'<td>'+f3(r.hi)+'</td>')+'<td><b>'+f3(r.rl)+'</b></td><td>'+(r.ds||'')+'</td><td>'+(r.rm||'')+'</td><td><button data-d="'+i+'">x</button></td></tr>'});
+$('#bt').innerHTML=rows.length?h+'</table>':'<span class="m">No readings yet. Enter starting BM RL above, then add readings in the Level tab.</span>';
+$('#bt').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.rows.splice(+b.dataset.d,1);save();render()});
+let sb=0,sf=0,td=0,lf=null;rows.forEach(r=>{if(r.ty==='BS')sb+=r.rd;if(r.ty==='FS'){sf+=r.rd;lf=r}if(r.ty!=='IS')td+=r.ds});
+let k='';if(lf){const df=(sb-sf)-(lf.rl-S.bm);k+='&Sigma;BS = '+f3(sb)+', &Sigma;FS = '+f3(sf)+'<br>&Sigma;BS &minus; &Sigma;FS = '+f3(sb-sf)+'; Last RL &minus; First RL = '+f3(lf.rl-S.bm)+'<br>Arithmetic check: '+(Math.abs(df)<0.0005?'<b class="ok">OK</b>':'<b class="err">ERROR '+f3(df)+'</b>');
+if(S.cbm!==''&&!isNaN(+S.cbm)){const mis=(lf.rl-S.cbm)*1000,K=td/1000,al=12*Math.sqrt(K);k+='<br>Misclosure: '+mis.toFixed(1)+' mm; allowable &plusmn;12&radic;K = '+al.toFixed(1)+' mm (K = '+K.toFixed(3)+' km) '+(Math.abs(mis)<=al?'<b class="ok">OK</b>':'<b class="err">EXCEEDS</b>')}}
+else k='<span class="m">Add a FS to run the arithmetic check.</span>';$('#chk').innerHTML=k;draw(rows)}
+['bm','cbm'].forEach(i=>$('#'+i).oninput=e=>{S[i]=e.target.value;save();render()});
+$('#me').onchange=e=>{S.me=e.target.value;save();render()};
+$('#f0').oninput=e=>{S.f0=e.target.value;save();draw(calc())};$('#gr').oninput=e=>{S.gr=e.target.value;save();draw(calc())};
+$('#clr').onclick=()=>{if($('#clr').dataset.a){S.rows=[];save();$('#clr').dataset.a='';$('#clr').textContent='Clear all rows';render()}else{$('#clr').dataset.a=1;$('#clr').textContent='Tap again to confirm clear'}};
+function pts(rows){return rows.filter((r,i)=>r.ch!==''&&!isNaN(+r.ch)&&!(r.ty==='BS'&&i>0)).map(r=>({ch:+r.ch,rl:r.rl})).sort((a,b)=>a.ch-b.ch)}
+function draw(rows){const p=pts(rows),c=$('#cv2'),g=c.getContext('2d'),W=c.width,H=c.height,cs=getComputedStyle(document.documentElement);
+g.clearRect(0,0,W,H);const tx=cs.getPropertyValue('--tx'),ac=cs.getPropertyValue('--ac'),bad=cs.getPropertyValue('--bad');
+if(p.length<2){g.fillStyle=tx;g.font='14px sans-serif';g.fillText('Add 2+ readings with chainage to plot.',20,40);$('#lt').innerHTML='';return}
+const f0=S.f0===''?null:+S.f0,gr=+S.gr||0,c0=p[0].ch,fl=ch=>f0===null?null:f0+gr*(ch-c0)/100;
+let ys=p.map(q=>q.rl);if(f0!==null)ys.push(fl(p[0].ch),fl(p[p.length-1].ch));const mn=Math.min(...ys)-.5,mx=Math.max(...ys)+.5,x0=p[0].ch,x1=p[p.length-1].ch||1;
+const X=v=>50+(v-x0)/((x1-x0)||1)*(W-70),Y=v=>H-30-(v-mn)/(mx-mn)*(H-50);
+g.strokeStyle=tx;g.fillStyle=tx;g.globalAlpha=.3;g.beginPath();g.moveTo(50,10);g.lineTo(50,H-30);g.lineTo(W-10,H-30);g.stroke();g.globalAlpha=1;g.font='11px sans-serif';
+for(let i=0;i<=4;i++){const v=mn+(mx-mn)*i/4;g.fillText(v.toFixed(2),2,Y(v)+4)}g.fillText(x0+' m',45,H-12);g.fillText(x1+' m',W-60,H-12);
+g.strokeStyle=ac;g.lineWidth=2;g.beginPath();p.forEach((q,i)=>i?g.lineTo(X(q.ch),Y(q.rl)):g.moveTo(X(q.ch),Y(q.rl)));g.stroke();p.forEach(q=>{g.fillStyle=ac;g.fillRect(X(q.ch)-3,Y(q.rl)-3,6,6)});
+if(f0!==null){g.strokeStyle=bad;g.beginPath();g.moveTo(X(x0),Y(fl(x0)));g.lineTo(X(x1),Y(fl(x1)));g.stroke()}
+let t='<table><tr><th>Chainage</th><th>Ground RL</th>'+(f0!==null?'<th>Formation</th><th>Cut(+)/Fill(-)</th>':'')+'</tr>';
+p.forEach(q=>{t+='<tr><td>'+q.ch+'</td><td>'+f3(q.rl)+'</td>'+(f0!==null?'<td>'+f3(fl(q.ch))+'</td><td>'+f3(q.rl-fl(q.ch))+'</td>':'')+'</tr>'});$('#lt').innerHTML=t+'</table>'}
+function tbl(){const rows=calc();const a=[['No','Station','Chainage','BS','IS','FS','Rise','Fall','HI','RL','Distance','Remarks']];
+rows.forEach((r,i)=>a.push([i+1,r.sn||'',r.ch||'',r.ty==='BS'?r.rd:'',r.ty==='IS'?r.rd:'',r.ty==='FS'?r.rd:'',r.rise??'',r.fall??'',+f3(r.hi),+f3(r.rl),r.ds||'',r.rm||'']));return a}
+const csv=()=>tbl().map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+function dl(blob,n){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=n;document.body.appendChild(a);a.click();a.remove()}
+$('#cs').onclick=()=>{dl(new Blob([csv()],{type:'text/csv'}),'level-book.csv');$('#em').textContent='CSV download started. If nothing happened, use Copy CSV.'};
+$('#xl').onclick=()=>{try{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(tbl()),'Level Book');XLSX.writeFile(wb,'level-book.xlsx');$('#em').textContent='Excel download started. If nothing happened, use Copy CSV.'}catch(e){$('#em').textContent='Excel library not loaded (needs internet once). Use CSV.'}};
+$('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('#em').textContent='Copied. Paste into Excel or Sheets.'}catch(e){$('#em').textContent='Clipboard blocked.'}};
+render();
+</script></body></html>
